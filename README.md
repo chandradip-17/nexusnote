@@ -65,7 +65,7 @@ Notes on Claude:
 Accounts and cloud workspaces use [Neon](https://neon.com): Postgres with pgvector, Neon Auth for sign-in, and the Data API for queries.
 
 1. Create a project. On its production branch, turn on **Data API** with Neon Auth as the provider. This creates the `neon_auth` and `auth` schemas that the migration needs. You can leave the default table grants off, because the migration sets its own.
-2. Run `db/migrations/0001_init.sql` in the SQL Editor.
+2. Run the files in `db/migrations` in the SQL Editor, in order: `0001_init.sql`, then `0002_identity.sql`.
 3. Copy the Auth URL and the Data API URL into `.env.local`, and generate a cookie secret:
 
    ```bash

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite-pgvector";
 
@@ -14,15 +14,16 @@ export async function createDatabase() {
     create schema auth;
     create schema neon_auth;
     create table neon_auth."user" (id uuid primary key, email text);
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    -- On a new connection Neon's own version loses the user, so the schema must not depend on it.
+    create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
   `);
-  await db.exec(readFileSync("db/migrations/0001_init.sql", "utf8"));
+  for (const file of readdirSync("db/migrations").sort()) await db.exec(readFileSync(`db/migrations/${file}`, "utf8"));
   await db.query("insert into neon_auth.\"user\" (id, email) values ($1, 'alice@example.com'), ($2, 'bob@example.com')", [ALICE, BOB]);
 
   /** Runs a query as a signed-in user, with row-level security in force. */
   const as = async <T>(user: string | null, sql: string, params: unknown[] = []): Promise<T[]> =>
     db.transaction(async (tx) => {
-      await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [user ?? ""]);
+      await tx.query("select set_config('request.jwt.claims', $1, true)", [user ? JSON.stringify({ sub: user, role: "authenticated" }) : ""]);
       await tx.exec(`set local role ${user ? "authenticated" : "anonymous"}`);
       return (await tx.query<T>(sql, params)).rows;
     });
