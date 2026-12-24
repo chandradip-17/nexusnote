@@ -5,6 +5,7 @@ import { isAuthError } from "@neon/auth/next";
 import { browserAuth } from "@/lib/database/client";
 import { cloudEnabled } from "@/lib/database/neon";
 import { reloadTo } from "@/lib/utils";
+import { openCloudNext } from "@/stores/workspace";
 import { Notice } from "../ui/bits";
 import { Button } from "../ui/button";
 import { Segmented } from "../ui/controls";
@@ -50,6 +51,7 @@ export function LoginForm() {
       if (kind === "code") await auth.signIn.emailOtp({ email, otp: code!.trim() });
       else if (mode === "up") await auth.signUp.email({ email, password, name: email.split("@")[0]! });
       else await auth.signIn.email({ email, password });
+      openCloudNext();
       reloadTo("/dashboard");
     } catch (e) {
       setError(explain(e, kind === "code"));

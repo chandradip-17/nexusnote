@@ -169,26 +169,42 @@ async function open(meta: WorkspaceMeta) {
   if (fresh || current !== data) await flush();
 }
 
+/** Adds the signed-in user's workspaces to the list. False when they couldn't be reached. */
+async function addCloudWorkspaces(): Promise<boolean> {
+  try {
+    const db = browserDb();
+    if (!db || !(await isSignedIn())) return true;
+    const cloud = await listCloudWorkspaces(db);
+    useWorkspace.setState(({ workspaces }) => ({ workspaces: [...cloud, ...workspaces.filter((w) => !cloud.some((c) => c.id === w.id))] }));
+    return true;
+  } catch (error) {
+    toast.error("Couldn't reach your cloud workspaces", { description: `${errorMessage(error)} Local workspaces still work.` });
+    return false;
+  }
+}
+
+/** After signing in, the next load opens the account's first workspace instead of the last local one. */
+export const openCloudNext = () => setActiveWorkspaceId("cloud");
+
 let booted = false;
 export async function bootWorkspace() {
   if (booted) return;
   booted = true;
   const local = listLocalWorkspaces();
-  let workspaces = local;
-  try {
-    const db = browserDb();
-    if (db && (await isSignedIn())) workspaces = [...(await listCloudWorkspaces(db)), ...local];
-  } catch (error) {
-    toast.error("Couldn't reach your cloud workspaces", { description: `${errorMessage(error)} Local workspaces still work.` });
-  }
   const active = getActiveWorkspaceId();
-  const meta = workspaces.find((w) => w.id === active) ?? workspaces[0] ?? DEMO_META;
-  useWorkspace.setState({ workspaces });
+  useWorkspace.setState({ workspaces: local });
+  // A workspace in this browser opens at once. Only a cloud workspace has to wait for the network.
+  const here = active === null ? DEMO_META : local.find((w) => w.id === active);
+  const cloud = addCloudWorkspaces();
+  const reached = here ? true : await cloud;
+  const { workspaces } = useWorkspace.getState();
+  const meta = here ?? workspaces.find((w) => w.id === active) ?? workspaces[0] ?? DEMO_META;
   try {
     await open(meta);
   } catch (error) {
     useWorkspace.setState({ status: "error", error: errorMessage(error), meta });
   }
+  if (!reached && active) setActiveWorkspaceId(active); // Try the cloud workspace again next time.
 
   const leave = () => {
     writeJournal();
