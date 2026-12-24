@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { formatKeys, SHORTCUTS, useIsMac } from "@/hooks/use-shortcuts";
 import { docToMarkdown } from "@/lib/content/to-markdown";
-import { browserSupabase } from "@/lib/database/client";
+import { browserAuth } from "@/lib/database/client";
 import { downloadFile, plural, reloadTo, slugify } from "@/lib/utils";
 import { useLiveNotes } from "@/stores/selectors";
 import { setTheme, setUi, useUi } from "@/stores/ui";
@@ -41,7 +41,7 @@ export function SettingsView() {
   const live = server.ai && !ui.preferSimulated;
   const signOut = async () => {
     await flush();
-    await browserSupabase()?.auth.signOut();
+    await browserAuth().signOut();
     reloadTo("/dashboard");
   };
   return (
@@ -51,7 +51,7 @@ export function SettingsView() {
         <label htmlFor="name" className="block font-medium">Name</label>
         <input id="name" value={ui.userName} maxLength={40} autoComplete="given-name" onChange={(e) => setUi({ userName: e.target.value })} placeholder="Used in your greeting" className="field mt-1.5 max-w-xs" />
         <div className="mt-4 flex items-center justify-between gap-4"><span className="font-medium">Theme</span><Segmented label="Theme" value={ui.theme} onChange={setTheme} items={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]} /></div>
-        {server.supabase && (
+        {server.cloud && (
           <div className="mt-4 flex items-center justify-between gap-4">
             <p>{server.signedIn ? <>Signed in as <span className="font-medium">{server.email}</span></> : "Not signed in. Workspaces stay in this browser."}</p>
             {server.signedIn ? <Button onClick={() => void signOut()}><LogOut />Sign out</Button> : <Button onClick={() => router.push("/login")}><LogIn />Sign in</Button>}
@@ -69,8 +69,8 @@ export function SettingsView() {
         <ul>
           <Service name="Claude" on={server.ai} detail={server.ai ? `Model ${server.model}` : "Simulated AI is used instead."} />
           <Service name="Transcription" on={server.transcription} detail={server.transcription ? "Recordings are turned into text." : "Recordings can be played back and typed up, or tried with a sample transcript."} />
-          <Service name="Semantic search" on={server.embeddings && server.supabase} detail={server.embeddings && server.supabase ? "Embeddings are stored in Postgres with pgvector for cloud workspaces." : "Search uses words and related concepts on this device."} />
-          <Service name="Cloud sync" on={server.supabase} detail={server.supabase ? "Sign in to keep workspaces in Supabase." : "Notes are stored in this browser."} />
+          <Service name="Semantic search" on={server.embeddings && server.cloud} detail={server.embeddings && server.cloud ? "Embeddings are stored in Postgres with pgvector for cloud workspaces." : "Search uses words and related concepts on this device."} />
+          <Service name="Cloud sync" on={server.cloud} detail={server.cloud ? "Sign in to keep workspaces in your account." : "Notes are stored in this browser."} />
         </ul>
         <p className="mt-2 text-sm text-faint">Services are configured on the server with environment variables. The README lists them.</p>
       </Block>

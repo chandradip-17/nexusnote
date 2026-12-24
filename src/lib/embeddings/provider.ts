@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 
-/** Must match the vector(1024) column in supabase/migrations. */
+/** Must match the vector(1024) column in db/migrations. */
 export const EMBEDDING_DIMENSIONS = 1024;
 
 const PROVIDERS = {

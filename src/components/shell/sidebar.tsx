@@ -62,7 +62,7 @@ function NewWorkspace({ open, onOpenChange }: { open: boolean; onOpenChange: (op
 
 function WorkspaceMenu() {
   const { meta, workspaces } = useWorkspace();
-  const { supabase, signedIn } = useUi((s) => s.server);
+  const { cloud, signedIn } = useUi((s) => s.server);
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -94,7 +94,7 @@ function WorkspaceMenu() {
         ))}
         <MenuSeparator />
         <MenuItem onSelect={() => setCreating(true)}><Plus />New workspace</MenuItem>
-        {supabase && !signedIn && <MenuItem onSelect={() => router.push("/login")}><LogIn />Sign in to sync</MenuItem>}
+        {cloud && !signedIn && <MenuItem onSelect={() => router.push("/login")}><LogIn />Sign in to sync</MenuItem>}
         {meta.kind === "demo" && <MenuItem onSelect={() => setResetting(true)}><RotateCcw />Reset demo data</MenuItem>}
         {meta.kind === "local" && <MenuItem danger onSelect={() => setRemoving(true)}><Trash2 />Delete this workspace</MenuItem>}
       </Menu>

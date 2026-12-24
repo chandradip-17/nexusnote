@@ -10,8 +10,8 @@ beforeAll(async () => {
   t = await createDatabase();
 });
 
-it("keeps supabase/seed.sql in step with the demo", async () => {
-  await expect(sql).toMatchFileSnapshot("../supabase/seed.sql");
+it("keeps db/seed.sql in step with the demo", async () => {
+  await expect(sql).toMatchFileSnapshot("../db/seed.sql");
 });
 
 it("asks which account to use when there are several", async () => {

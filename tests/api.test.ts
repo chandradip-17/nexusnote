@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth/server", () => ({ serverSupabase: async () => null }));
+vi.mock("@/lib/auth/server", () => ({ currentUser: async () => null }));
 
 type Block = Record<string, unknown>;
 /** The Messages API as server-sent events, so the real SDK parses real wire data. */

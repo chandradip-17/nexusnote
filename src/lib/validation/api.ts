@@ -1,8 +1,8 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { config } from "@/lib/ai/server/config";
-import { serverSupabase } from "@/lib/auth/server";
+import { currentUser } from "@/lib/auth/server";
+import type { Db } from "@/lib/database/neon";
 import { createRateLimiter } from "./rate-limit";
 
 export class ApiError extends Error {
@@ -13,7 +13,7 @@ export class ApiError extends Error {
 
 export interface Caller {
   userId: string | null;
-  db: SupabaseClient | null;
+  db: Db | null;
 }
 
 const limiters = {
@@ -51,15 +51,15 @@ export function assertSameOrigin(request: Request) {
 
 export async function authorize(request: Request, kind: keyof typeof limiters): Promise<Caller> {
   assertSameOrigin(request);
-  const db = await serverSupabase();
-  const userId = db ? ((await db.auth.getUser()).data.user?.id ?? null) : null;
+  const user = await currentUser();
+  const userId = user?.userId ?? null;
   if (!userId && !config.anonymousAi) {
-    throw new ApiError(401, "sign_in", config.supabase ? "Sign in to use live AI." : "Live AI is turned off for anonymous visitors on this deployment.");
+    throw new ApiError(401, "sign_in", config.cloud ? "Sign in to use live AI." : "Live AI is turned off for anonymous visitors on this deployment.");
   }
   const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const wait = limiters[kind].take(userId ?? `ip:${address}`);
   if (wait) throw new ApiError(429, "rate_limited", `Too many requests. Try again in ${wait} seconds.`, wait);
-  return { userId, db: userId ? db : null };
+  return { userId, db: user?.db ?? null };
 }
 
 /** Reads a JSON body with a hard size cap, then validates it. */

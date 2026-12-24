@@ -1,14 +1,20 @@
--- NexusNote AI schema.
+-- NexusNote AI schema for Neon.
+-- Turn on Neon Auth and the Data API first. They create the neon_auth and auth schemas
+-- and the authenticated and anonymous roles that this file uses.
+--
 -- Every content table carries workspace_id. Foreign keys to notes include it, so a
 -- row can never point at a note in another workspace, even through a bug in the app.
 
 create schema if not exists extensions;
 create extension if not exists vector with schema extensions;
+grant usage on schema extensions to authenticated;
 
 -- Identity -------------------------------------------------------------------
 
+-- A profile for each account with a workspace. create_workspace adds it, because Neon
+-- owns the accounts table and does not allow triggers on it.
 create table public.users (
-  id uuid primary key references auth.users (id) on delete cascade,
+  id uuid primary key references neon_auth."user" (id) on delete cascade,
   email text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -349,23 +355,17 @@ grant select, insert, update, delete on all tables in schema public to authentic
 revoke insert, update, delete on public.users from authenticated;
 revoke insert on public.workspaces from authenticated; -- create_workspace is the only way in
 revoke update on public.workspace_members from authenticated;
-revoke all on all tables in schema public from anon;
+revoke all on all tables in schema public from anonymous;
 
 -- Functions ------------------------------------------------------------------
-
-create function public.handle_new_user() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  insert into public.users (id, email) values (new.id, new.email) on conflict (id) do nothing;
-  return new;
-end $$;
-create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
 
 create function public.create_workspace(p_name text) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare new_id uuid;
 begin
   if auth.uid() is null then raise exception 'Not signed in' using errcode = '42501'; end if;
+  insert into public.users (id, email) select u.id, u.email from neon_auth."user" u where u.id = auth.uid()
+    on conflict (id) do update set email = excluded.email, updated_at = now();
   insert into public.workspaces (name, owner_id) values (p_name, auth.uid()) returning id into new_id;
   insert into public.workspace_members (workspace_id, user_id, role) values (new_id, auth.uid(), 'owner');
   return new_id;
@@ -432,5 +432,5 @@ end $$;
 -- Keeps recall high when an HNSW scan is filtered to one workspace (pgvector 0.8 or later).
 alter function public.match_note_chunks set hnsw.iterative_scan = 'strict_order';
 
-revoke execute on all functions in schema public from public, anon;
+revoke execute on all functions in schema public from public, anonymous;
 grant execute on function public.workspace_role, public.create_workspace, public.set_note_tags, public.set_note_concepts, public.match_note_chunks to authenticated;

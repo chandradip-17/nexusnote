@@ -1,6 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Concept, Note, NoteAnalysis, TableName, WorkspaceData, WorkspaceMeta } from "@/types";
 import { emptyWorkspace } from "@/lib/demo/seed";
+import type { Db } from "./neon";
 import type { TableChange, WorkspaceRepository } from "./repository";
 
 export const SQL_TABLE: Record<TableName, string> = {
@@ -51,7 +51,7 @@ const check = (error: { message: string } | null) => {
 };
 
 /** Cloud storage. Every query runs as the signed-in user, so row-level security applies. */
-export function supabaseRepository(db: SupabaseClient, onNotesSaved?: (ids: string[]) => void): WorkspaceRepository {
+export function cloudRepository(db: Db, onNotesSaved?: (ids: string[]) => void): WorkspaceRepository {
   async function loadTable(table: TableName, workspaceId: string) {
     const rows: Row[] = [];
     for (let from = 0; ; from += PAGE) {
@@ -99,14 +99,14 @@ export function supabaseRepository(db: SupabaseClient, onNotesSaved?: (ids: stri
 }
 
 /** The signed-in user's workspaces. The first sign-in creates one. */
-export async function listCloudWorkspaces(db: SupabaseClient): Promise<WorkspaceMeta[]> {
+export async function listCloudWorkspaces(db: Db): Promise<WorkspaceMeta[]> {
   const { data, error } = await db.from("workspaces").select("id, name").order("created_at");
   check(error);
   if (data?.length) return data.map((w) => ({ id: w.id as string, name: w.name as string, kind: "cloud" }));
   return [await createCloudWorkspace(db, "My workspace")];
 }
 
-export async function createCloudWorkspace(db: SupabaseClient, name: string): Promise<WorkspaceMeta> {
+export async function createCloudWorkspace(db: Db, name: string): Promise<WorkspaceMeta> {
   const { data, error } = await db.rpc("create_workspace", { p_name: name });
   check(error);
   return { id: data as string, name, kind: "cloud" };

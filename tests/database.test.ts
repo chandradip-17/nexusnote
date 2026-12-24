@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { ALICE, BOB, createDatabase } from "./helpers/db";
 import { createDemoWorkspace } from "@/lib/demo/seed";
-import { SQL_TABLE, fromRow, toRow } from "@/lib/database/supabase";
+import { SQL_TABLE, fromRow, toRow } from "@/lib/database/cloud";
 import { TABLES } from "@/lib/database/repository";
 
 type Db = Awaited<ReturnType<typeof createDatabase>>;

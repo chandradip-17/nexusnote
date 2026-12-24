@@ -1,7 +1,7 @@
 -- Demo workspace for NexusNote AI: Cairn, a fictional startup. Every person and company in it is invented.
 -- Generated from src/lib/demo by "npm run seed:sql". Edit the source, not this file.
 --
--- How to use it: sign up in the app once, then run this file in the Supabase SQL editor.
+-- How to use it: sign up in the app once, then run this file in the Neon SQL Editor.
 -- It adds one workspace to that account and changes nothing else. Running it again does nothing.
 -- If the project has more than one account, put the right email on the next line but one.
 do $seed$
@@ -189,12 +189,12 @@ $json$;
   seed jsonb;
 begin
   if owner_email is null then
-    if (select count(*) from public.users) > 1 then
+    if (select count(*) from neon_auth."user") > 1 then
       raise exception 'This project has several accounts. Set owner_email at the top of the file.';
     end if;
-    select id into owner from public.users;
+    select id into owner from neon_auth."user";
   else
-    select id into owner from public.users where lower(email) = lower(owner_email);
+    select id into owner from neon_auth."user" where lower(email) = lower(owner_email);
   end if;
   if owner is null then
     raise notice 'No matching account yet. Sign up in the app first, then run this file again.';
@@ -217,6 +217,7 @@ begin
   end loop;
   seed := raw::jsonb;
 
+  insert into public.users (id, email) select u.id, u.email from neon_auth."user" u where u.id = owner on conflict (id) do nothing;
   insert into public.workspaces (id, name, owner_id) values (ws, 'Cairn (demo)', owner);
   insert into public.workspace_members (workspace_id, user_id, role) values (ws, owner, 'owner');
   insert into public.collections select r.* from jsonb_array_elements(seed -> 'collections') e, jsonb_populate_record(null::public.collections, e || jsonb_build_object('workspace_id', ws)) r;

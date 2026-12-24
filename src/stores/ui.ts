@@ -48,7 +48,7 @@ export const useUi = create<UiState>()(
       focusMode: false,
       guideStep: null,
       reveal: null,
-      server: { ai: false, model: null, transcription: false, embeddings: false, supabase: false, signedIn: false, email: null },
+      server: { ai: false, model: null, transcription: false, embeddings: false, cloud: false, signedIn: false, email: null },
     }),
     {
       name: "nexusnote:ui",

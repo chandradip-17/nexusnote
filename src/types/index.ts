@@ -194,7 +194,7 @@ export interface ServerStatus {
   model: string | null;
   transcription: boolean;
   embeddings: boolean;
-  supabase: boolean;
+  cloud: boolean;
   signedIn: boolean;
   email: string | null;
 }

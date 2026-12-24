@@ -1,23 +1,37 @@
 import "server-only";
-import { createServerClient } from "@supabase/ssr";
+import { createNeonAuth } from "@neon/auth/next/server";
 import { cookies } from "next/headers";
+import { config } from "@/lib/ai/server/config";
+import { connect, reuseToken, type Db } from "@/lib/database/neon";
 
-/** A Supabase client bound to the caller's session, or null when Supabase is not configured. */
-export async function serverSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  const jar = await cookies();
-  return createServerClient(url, key, {
-    cookies: {
-      getAll: () => jar.getAll(),
-      setAll: (list) => {
-        try {
-          for (const { name, value, options } of list) jar.set(name, value, options);
-        } catch {
-          // Read-only in some contexts. src/proxy.ts refreshes the session instead.
-        }
-      },
-    },
-  });
+let instance: ReturnType<typeof createNeonAuth> | null = null;
+
+/** Neon Auth, or null when it is not configured. */
+export function neonAuth() {
+  if (!config.cloud) return null;
+  return (instance ??= createNeonAuth({
+    baseUrl: process.env.NEON_AUTH_BASE_URL!,
+    cookies: { secret: process.env.NEON_AUTH_COOKIE_SECRET! },
+  }));
+}
+
+/** False for visitors who never signed in, so they cost no request to Neon and don't depend on it. */
+export async function hasSessionCookie(): Promise<boolean> {
+  return (await cookies()).getAll().some((c) => c.name.endsWith("neon-auth.session_token"));
+}
+
+export interface SignedIn {
+  userId: string;
+  email: string;
+  db: Db;
+}
+
+/** The caller and a database client that acts as them, or null when nobody is signed in. */
+export async function currentUser(): Promise<SignedIn | null> {
+  const auth = neonAuth();
+  if (!auth || !(await hasSessionCookie())) return null;
+  const user = (await auth.getSession()).data?.user;
+  if (!user) return null;
+  const db = connect(process.env.NEON_DATA_API_URL!, reuseToken(async () => (await auth.token()).data?.token ?? null));
+  return { userId: user.id, email: user.email, db };
 }

@@ -24,6 +24,6 @@ export default defineConfig({
     url: `http://localhost:${port}/dashboard`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { ANTHROPIC_API_KEY: "", TRANSCRIPTION_API_KEY: "" },
+    env: { ANTHROPIC_API_KEY: "", TRANSCRIPTION_API_KEY: "", NEON_AUTH_BASE_URL: "", NEON_AUTH_COOKIE_SECRET: "", NEON_DATA_API_URL: "" },
   },
 });

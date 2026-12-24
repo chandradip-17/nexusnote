@@ -1,13 +1,6 @@
 import type { NextConfig } from "next";
 
-const supabaseOrigin = (() => {
-  try {
-    return process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin : "";
-  } catch {
-    return "";
-  }
-})();
-
+const cloud = Boolean(process.env.NEON_AUTH_BASE_URL && process.env.NEON_AUTH_COOKIE_SECRET && process.env.NEON_DATA_API_URL);
 const dev = process.env.NODE_ENV !== "production";
 
 const csp = [
@@ -20,7 +13,7 @@ const csp = [
   "font-src 'self' data:",
   "worker-src 'self' blob:",
   "frame-src 'self' blob:",
-  `connect-src 'self' blob: data: ${supabaseOrigin} ${supabaseOrigin.replace(/^http/, "ws")}${dev ? " ws:" : ""}`,
+  `connect-src 'self' blob: data:${dev ? " ws:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -30,6 +23,8 @@ const csp = [
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Tells the browser whether to offer accounts. The settings themselves stay on the server.
+  env: { CLOUD_ENABLED: String(cloud) },
   async headers() {
     return [
       {

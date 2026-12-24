@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import { toast } from "sonner";
 import type { TableName, WorkspaceData, WorkspaceMeta } from "@/types";
-import { browserSupabase } from "@/lib/database/client";
+import { browserDb, isSignedIn } from "@/lib/database/client";
 import {
   DEMO_META, getActiveWorkspaceId, listLocalWorkspaces, localRepository, saveLocalWorkspaces, setActiveWorkspaceId,
 } from "@/lib/database/local";
 import { diffWorkspace, type TableChange, type WorkspaceRepository } from "@/lib/database/repository";
-import { createCloudWorkspace, listCloudWorkspaces, supabaseRepository } from "@/lib/database/supabase";
+import { createCloudWorkspace, listCloudWorkspaces, cloudRepository } from "@/lib/database/cloud";
 import { createDemoWorkspace, emptyWorkspace } from "@/lib/demo/seed";
 import { errorMessage, uid } from "@/lib/utils";
 
@@ -49,9 +49,9 @@ function indexNotes(ids: string[]) {
 
 function repositoryFor(meta: WorkspaceMeta): WorkspaceRepository {
   if (meta.kind !== "cloud") return localRepository;
-  const db = browserSupabase();
-  if (!db) throw new Error("Supabase is not configured for this deployment.");
-  return supabaseRepository(db, indexNotes);
+  const db = browserDb();
+  if (!db) throw new Error("Accounts are turned off on this deployment.");
+  return cloudRepository(db, indexNotes);
 }
 
 /** Writes pending changes now. Safe to call at any time; saves never overlap. */
@@ -176,9 +176,8 @@ export async function bootWorkspace() {
   const local = listLocalWorkspaces();
   let workspaces = local;
   try {
-    const db = browserSupabase();
-    const session = db ? (await db.auth.getSession()).data.session : null;
-    if (db && session) workspaces = [...(await listCloudWorkspaces(db)), ...local];
+    const db = browserDb();
+    if (db && (await isSignedIn())) workspaces = [...(await listCloudWorkspaces(db)), ...local];
   } catch (error) {
     toast.error("Couldn't reach your cloud workspaces", { description: `${errorMessage(error)} Local workspaces still work.` });
   }
@@ -233,7 +232,7 @@ export async function switchWorkspace(id: string) {
 }
 
 export async function createWorkspace(name: string, kind: "local" | "cloud") {
-  const db = browserSupabase();
+  const db = browserDb();
   const meta: WorkspaceMeta = kind === "cloud" && db ? await createCloudWorkspace(db, name) : { id: uid(), name, kind: "local" };
   const workspaces = [...useWorkspace.getState().workspaces, meta];
   if (meta.kind === "local") saveLocalWorkspaces(workspaces);

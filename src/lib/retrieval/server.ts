@@ -1,6 +1,6 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DocNode } from "@/types";
+import type { Db } from "@/lib/database/neon";
 import { embed, embeddingConfig } from "@/lib/embeddings/provider";
 import type { NoteForAi } from "@/lib/ai/schemas";
 import { ApiError } from "@/lib/validation/api";
@@ -21,7 +21,7 @@ const fail = (error: { message: string } | null) => {
 };
 
 /** Reads notes as the caller. Row-level security drops ids from other workspaces. */
-export async function readNotes(db: SupabaseClient, workspaceId: string, ids: string[]): Promise<NoteForAi[]> {
+export async function readNotes(db: Db, workspaceId: string, ids: string[]): Promise<NoteForAi[]> {
   const { data, error } = await db.from("notes").select("id, title, text").eq("workspace_id", workspaceId).is("deleted_at", null).in("id", ids);
   fail(error);
   const byId = new Map((data ?? []).map((n) => [n.id as string, n as NoteForAi]));
@@ -41,7 +41,7 @@ export function interleave<T extends { id: string }>(lists: T[][], limit: number
  * Full-text search, joined by vector search when embeddings are configured. Using both
  * finds exact names as well as paraphrases, and passages that have no embedding yet.
  */
-export async function searchPassages(db: SupabaseClient, workspaceId: string, query: string, options: { noteId?: string | null; limit?: number } = {}): Promise<Passage[]> {
+export async function searchPassages(db: Db, workspaceId: string, query: string, options: { noteId?: string | null; limit?: number } = {}): Promise<Passage[]> {
   const limit = options.limit ?? 12;
   const search = async (vector: number[] | null) => {
     const { data, error } = await db.rpc("match_note_chunks", {
@@ -69,7 +69,7 @@ export async function searchPassages(db: SupabaseClient, workspaceId: string, qu
 }
 
 /** Chunks a note and embeds only the passages whose text changed. */
-export async function indexNote(db: SupabaseClient, noteId: string): Promise<number> {
+export async function indexNote(db: Db, noteId: string): Promise<number> {
   const { data: note, error } = await db.from("notes").select("id, workspace_id, title, content, deleted_at").eq("id", noteId).maybeSingle();
   fail(error);
   if (!note) throw new ApiError(404, "not_found", "That note doesn't exist or isn't yours.");
